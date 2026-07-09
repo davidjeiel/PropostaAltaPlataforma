@@ -1,0 +1,18 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build COBOL container",
+      "type": "shell",
+      "command": "podman build -t cobol .",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run COBOL container",
+      "type": "shell",
+      "command": "podman run --rm -it -p 3270:3270 -p 8038:8038 -p 3505:3505 -v \"${workspaceFolder}:/workspace\" cobol",
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

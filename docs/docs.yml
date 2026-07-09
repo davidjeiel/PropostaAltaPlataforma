@@ -1,0 +1,111 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "scripts/**"
+      - "copybooks/**"
+      - "src/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "scripts/**"
+      - "copybooks/**"
+      - "src/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch: {}   # permite disparo manual pela aba Actions
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Cancela builds supersedidos do mesmo branch/PR. Não afeta o deploy em si:
+# o ambiente "github-pages" já tem sua própria fila/concorrência gerenciada
+# pelo GitHub, então dois pushes em main não vão pisar um no outro.
+concurrency:
+  group: "docs-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências do MkDocs
+        run: pip install mkdocs-material
+
+      # --- Geração automática (doc-as-code) ---
+
+      - name: Extrair referência de copybooks (Diátaxis > reference)
+        run: |
+          python3 scripts/extract_copybook.py \
+            --src ./copybooks \
+            --out ./docs/reference/copybooks \
+            --copy-dirs ./copybooks/comuns
+
+      - name: Gerar diagramas C4 de módulos (Diátaxis > explanation)
+        run: |
+          python3 scripts/generate_c4_modules.py \
+            --src ./src \
+            --out ./docs/explanation/diagramas \
+            --max-nodes 40 \
+            --group-prefix-len 3
+
+      - name: Resumir avisos de geração (visível no Summary do job)
+        run: |
+          echo "## Avisos de geração da documentação" >> "$GITHUB_STEP_SUMMARY"
+          FOUND=0
+          for f in $(grep -rl "Avisos de geração" docs/reference/copybooks docs/explanation/diagramas 2>/dev/null || true); do
+            FOUND=1
+            echo "### \`$f\`" >> "$GITHUB_STEP_SUMMARY"
+            awk '/Avisos de geração/{flag=1} flag' "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ "$FOUND" -eq 0 ]; then
+            echo "Nenhum aviso de REDEFINES/COPY não resolvido. ✅" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # Para tornar avisos bloqueantes em vez de apenas informativos, descomente:
+          # if [ "$FOUND" -eq 1 ]; then
+          #   echo "::error::Existem avisos de geração de copybook não resolvidos — revise o Summary do job."
+          #   exit 1
+          # fi
+
+      # --- Build ---
+      # Roda em push (main) e em pull_request, para pegar links quebrados e
+      # erros do Mermaid/C4 antes do merge. Só o job "deploy" abaixo publica
+      # de fato, e só em push para main.
+
+      - name: Build do site (mkdocs build --strict)
+        run: mkdocs build --strict
+
+      - name: Upload do artefato do Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

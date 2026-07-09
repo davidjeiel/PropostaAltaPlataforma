@@ -1,0 +1,43 @@
+site_name: Documentação do Sistema
+site_description: Documentação gerada com Diátaxis + C4 Model + Arc42
+repo_url: https://github.com/<org>/<repo>
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Início: index.md
+  - Tutoriais: tutorials/index.md
+  - Como fazer: how-to/index.md
+  - Referência:
+      - Copybooks: reference/copybooks/index.md   # gerado por extract_copybook.py
+  - Explicação:
+      - Arquitetura (Arc42): explanation/arc42/index.md
+      - Diagramas C4:
+          - Visão de Container: explanation/diagramas/index.md          # gerado por generate_c4_modules.py
+          - Todos os módulos (macro): explanation/diagramas/container-modulos.md
+
+# Observação: o MkDocs puro não expande diretórios automaticamente no nav — cada
+# página precisa estar listada explicitamente (ou usar o plugin
+# mkdocs-awesome-pages-plugin / mkdocs-section-index para gerar o nav a partir
+# das pastas). Os diagramas de Componente por cluster (docs/explanation/diagramas/
+# componentes/*.md) são descobertos automaticamente pelo MkDocs e ficam acessíveis
+# via link a partir de explanation/diagramas/index.md, mesmo sem entrada própria
+# no nav — mas se quiser cada cluster no menu lateral, considere o plugin acima.
